@@ -1,0 +1,11 @@
+Carefully work through the following question step by step.
+Provide a concise explanation of the key reasoning steps (do not write an exhaustive internal trace), then state your final answer separately.
+
+Question:
+{question}
+{options_section}
+Response Format:
+{answer_instruction}
+Respond strictly in this format:
+Reasoning: <concise explanation of key steps>
+Final Answer: <answer>

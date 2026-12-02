@@ -1,0 +1,188 @@
+# Model, Provider, and Telemetry Configuration for "The Reasoning Tax"
+# Secrets and private endpoint URLs must be supplied via environment variables (.env),
+# never hardcoded in this file.
+
+experimental_environment:
+  preferred_provider: "hosted_gpu"
+  description: "Common hosted GPU OpenAI-compatible inference server (e.g., vLLM/SGLang on Colab, Kaggle, Modal, RunPod, or dedicated GPU endpoint) for consistent cross-model comparison."
+
+inference_defaults:
+  temperature: 0.0
+  top_p: 1.0
+  seed: 42
+  timeout_sec: 120
+  max_tokens:
+    direct: 64
+    reasoning: 512
+
+retry_policy:
+  max_retries: 4
+  initial_backoff_sec: 1.0
+  backoff_multiplier: 2.0
+  max_backoff_sec: 30.0
+  jitter_sec: 0.5
+  retryable_status_codes: [408, 429, 500, 502, 503, 504]
+
+telemetry:
+  # NOTE: GPU execution time (and server-side inference duration) may be unavailable
+  # from some hosted/serverless providers (for example, OpenRouter). When unavailable,
+  # those fields MUST be recorded as null rather than estimated from client latency.
+  # Never treat client_response_latency_sec as actual gpu_execution_time_sec.
+  never_equate_client_latency_to_gpu_time: true
+  allow_unavailable_gpu_execution_time: true
+  fields:
+    client_response_latency_sec:
+      description: "End-to-end wall-clock duration measured on the client (includes network transit and queueing)."
+      source: "client_perf_counter"
+      always_recorded: true
+    server_inference_duration_sec:
+      description: "Total server-side request processing or inference duration reported by the inference server, if exposed."
+      source: "provider_response_or_headers"
+      nullable: true
+    gpu_execution_time_sec:
+      description: "Actual GPU kernel/compute execution duration when explicitly reported by the backend; may be unavailable from some providers."
+      source: "provider_gpu_metrics"
+      nullable: true
+    estimated_monetary_cost_usd:
+      description: "Estimated monetary cost in USD based on provider token pricing or hosted GPU billing rate."
+      source: "provider_billing_or_rate_config"
+      nullable: true
+
+providers:
+  hosted_gpu:
+    role: "preferred_experimental"
+    type: "openai_compatible"
+    base_url_env: "HOSTED_GPU_BASE_URL"
+    api_key_env: "HOSTED_GPU_API_KEY"
+    gpu_hourly_rate_usd_env: "HOSTED_GPU_HOURLY_RATE_USD"
+    supports_server_duration: true
+    supports_gpu_timing: true
+    notes: "Preferred common hosted GPU environment (e.g., vLLM/SGLang). Note: exact GPU execution time availability depends on server metrics configuration."
+
+  openrouter:
+    role: "optional_api"
+    type: "openai_compatible"
+    base_url: "https://openrouter.ai/api/v1"
+    api_key_env: "OPENROUTER_API_KEY"
+    supports_server_duration: false
+    supports_gpu_timing: false
+    notes: "Optional serverless API provider (not the default experimental backend). Verified support for Llama-3.2-3B-Instruct; GPU execution time is unavailable."
+
+  local_ollama:
+    role: "smoke_test_only"
+    type: "openai_compatible"
+    base_url: "http://localhost:11434/v1"
+    api_key_env: null
+    supports_server_duration: true
+    supports_gpu_timing: false
+    notes: "Optional local smoke-testing backend only. Not approved for benchmark runs due to MX330 2 GB VRAM limits and CPU spilling."
+
+  colab_t4:
+    role: "colab_experimental"
+    type: "openai_compatible"
+    base_url: "http://127.0.0.1:8000/v1"
+    api_key_env: null
+    gpu_hourly_rate_usd_env: null
+    supports_server_duration: true
+    supports_gpu_timing: true
+    notes: "Localhost FastAPI + Transformers + bitsandbytes 4-bit NF4 (FP16 compute) server inside Google Colab Tesla T4. Free-tier compute is unbilled; estimated_monetary_cost_usd remains null."
+
+models:
+  - id: "qwen2.5-1.5b-instruct"
+    display_name: "Qwen2.5-1.5B-Instruct"
+    hf_repo: "Qwen/Qwen2.5-1.5B-Instruct"
+    parameters_b: 1.54
+    license: "apache-2.0"
+    license_name: "Apache License 2.0"
+    license_warning: "Permissive open-source license; research and commercial use permitted under Apache 2.0 terms."
+    gated: false
+    context_length: 32768
+    max_generation_tokens: 8192
+    primary_provider: "hosted_gpu"
+    optional_providers:
+      - "local_ollama"
+      - "colab_t4"
+    provider_model_ids:
+      hosted_gpu: "Qwen/Qwen2.5-1.5B-Instruct"
+      local_ollama: "qwen2.5:1.5b-instruct"
+      colab_t4: "Qwen/Qwen2.5-1.5B-Instruct"
+    cost_model:
+      hosted_gpu:
+        billing_type: "hosted_gpu_time"
+        gpu_hourly_rate_usd_env: "HOSTED_GPU_HOURLY_RATE_USD"
+      local_ollama:
+        billing_type: "local_smoke_test"
+        input_per_1m_usd: 0.0
+        output_per_1m_usd: 0.0
+      colab_t4:
+        # Free-tier Colab compute is unbilled; keep estimated_monetary_cost_usd as null.
+        billing_type: "free_tier_unbilled"
+    hardware_notes: "FP16 ~3.5-4.0 GB VRAM on hosted GPU; 4-bit ~1.8-2.5 GB total (local_ollama for smoke tests only)."
+
+  - id: "qwen2.5-3b-instruct"
+    display_name: "Qwen2.5-3B-Instruct"
+    hf_repo: "Qwen/Qwen2.5-3B-Instruct"
+    parameters_b: 3.09
+    license: "qwen-research"
+    license_name: "Qwen Research License Agreement"
+    license_warning: "WARNING: Qwen Research License restricts use to non-commercial research only unless separately authorized."
+    gated: false
+    context_length: 32768
+    max_generation_tokens: 8192
+    primary_provider: "hosted_gpu"
+    optional_providers:
+      - "local_ollama"
+      - "colab_t4"
+    provider_model_ids:
+      hosted_gpu: "Qwen/Qwen2.5-3B-Instruct"
+      local_ollama: "qwen2.5:3b-instruct"
+      colab_t4: "Qwen/Qwen2.5-3B-Instruct"
+    cost_model:
+      hosted_gpu:
+        billing_type: "hosted_gpu_time"
+        gpu_hourly_rate_usd_env: "HOSTED_GPU_HOURLY_RATE_USD"
+      local_ollama:
+        billing_type: "local_smoke_test"
+        input_per_1m_usd: 0.0
+        output_per_1m_usd: 0.0
+      colab_t4:
+        # Free-tier Colab compute is unbilled; keep estimated_monetary_cost_usd as null.
+        billing_type: "free_tier_unbilled"
+    hardware_notes: "FP16 ~6.8-7.5 GB VRAM on hosted GPU; 4-bit ~2.5-3.5 GB (exceeds 2 GB MX330 VRAM)."
+
+  - id: "llama-3.2-3b-instruct"
+    display_name: "Llama-3.2-3B-Instruct"
+    hf_repo: "meta-llama/Llama-3.2-3B-Instruct"
+    parameters_b: 3.21
+    license: "llama3.2"
+    license_name: "Llama 3.2 Community License Agreement"
+    license_warning: "Llama 3.2 Community License: gated on Hugging Face (manual license acceptance required for weight access; attribution and >700M MAU restrictions apply)."
+    gated: true
+    context_length: 131072
+    max_generation_tokens: 8192
+    primary_provider: "hosted_gpu"
+    optional_providers:
+      - "openrouter"
+      - "local_ollama"
+      - "colab_t4"
+    provider_model_ids:
+      hosted_gpu: "meta-llama/Llama-3.2-3B-Instruct"
+      openrouter: "meta-llama/llama-3.2-3b-instruct"
+      local_ollama: "llama3.2:3b-instruct"
+      colab_t4: "meta-llama/Llama-3.2-3B-Instruct"
+    cost_model:
+      hosted_gpu:
+        billing_type: "hosted_gpu_time"
+        gpu_hourly_rate_usd_env: "HOSTED_GPU_HOURLY_RATE_USD"
+      openrouter:
+        billing_type: "per_token"
+        input_per_1m_usd: 0.05
+        output_per_1m_usd: 0.33
+      local_ollama:
+        billing_type: "local_smoke_test"
+        input_per_1m_usd: 0.0
+        output_per_1m_usd: 0.0
+      colab_t4:
+        # Free-tier Colab compute is unbilled; keep estimated_monetary_cost_usd as null.
+        billing_type: "free_tier_unbilled"
+    hardware_notes: "FP16 ~7.0 GB VRAM on common hosted GPU. Optional OpenRouter API available ($0.05/$0.33 per 1M tokens)."

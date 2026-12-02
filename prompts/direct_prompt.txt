@@ -1,0 +1,10 @@
+Answer the following question directly.
+Do not include any explanation, working, or intermediate reasoning.
+
+Question:
+{question}
+{options_section}
+Response Format:
+{answer_instruction}
+Respond strictly in this format:
+Final Answer: <answer>

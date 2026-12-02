@@ -1,0 +1,29 @@
+{
+  "project": "The Reasoning Tax",
+  "required_result_fields": [
+    "experiment_id",
+    "question_id",
+    "category",
+    "model_id",
+    "provider",
+    "strategy",
+    "prompt",
+    "raw_response",
+    "extracted_final_answer",
+    "correct_answer",
+    "is_correct",
+    "input_tokens",
+    "output_tokens",
+    "total_tokens",
+    "client_response_latency_sec",
+    "server_inference_duration_sec",
+    "gpu_execution_time_sec",
+    "estimated_monetary_cost_usd",
+    "finish_reason",
+    "is_truncated",
+    "timestamp_utc"
+  ],
+  "latest_experiment_id": null,
+  "total_runs_recorded": 0,
+  "runs": []
+}
