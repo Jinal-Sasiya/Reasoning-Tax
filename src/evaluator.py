@@ -6,6 +6,7 @@ import argparse
 import json
 import math
 import re
+import shutil
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -262,10 +263,15 @@ def evaluate_record_correctness(record: Mapping[str, Any]) -> bool:
         return False
 
     pred_raw = record.get("extracted_final_answer")
-    if (pred_raw is None or not str(pred_raw).strip()) and isinstance(
-        record.get("raw_response"), str
-    ):
+    needs_reextract = (
+        pred_raw is None
+        or not str(pred_raw).strip()
+        or "<answer" in str(pred_raw).lower()
+    )
+    if needs_reextract and isinstance(record.get("raw_response"), str):
         pred_raw = extract_final_answer(record["raw_response"])
+    elif isinstance(pred_raw, str) and "<answer" in pred_raw.lower():
+        pred_raw = extract_final_answer(pred_raw) or pred_raw
 
     if pred_raw is None or not str(pred_raw).strip():
         return False
@@ -318,10 +324,83 @@ def load_raw_results(results_path: Path) -> tuple[list[dict[str, Any]], int]:
                 if str(rec_copy.get("strategy", "")).strip().lower() == "cot"
                 else str(rec_copy.get("strategy", "")).strip().lower()
             )
+            existing_extracted = rec_copy.get("extracted_final_answer")
+            if (
+                existing_extracted is None
+                or not str(existing_extracted).strip()
+                or "<answer" in str(existing_extracted).lower()
+            ) and isinstance(rec_copy.get("raw_response"), str):
+                rec_copy["extracted_final_answer"] = extract_final_answer(
+                    rec_copy["raw_response"]
+                )
             rec_copy["evaluated_is_correct"] = evaluate_record_correctness(rec_copy)
             records.append(rec_copy)
 
     return records, excluded_dry_run
+
+
+def rescore_results_jsonl(
+    results_path: Path | str,
+    *,
+    backup: bool = True,
+) -> dict[str, int]:
+    """Recalculate extracted_final_answer and is_correct in JSONL from stored raw_response.
+
+    Preserves raw_response, prompts, telemetry, and dry_run flags without rerunning inference.
+    """
+    path = Path(results_path)
+    if not path.exists():
+        raise FileNotFoundError(f"Results JSONL file not found: {path}")
+
+    raw_lines = path.read_text(encoding="utf-8").splitlines()
+    updated_records: list[dict[str, Any]] = []
+    total_records = 0
+    non_dry_run_records = 0
+    changed_records = 0
+
+    for line_num, line in enumerate(raw_lines, start=1):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        try:
+            rec = json.loads(stripped)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Corrupted JSONL line at {path}:{line_num}") from exc
+
+        total_records += 1
+        rec_copy = dict(rec)
+        if rec_copy.get("dry_run") is not True and rec_copy.get("provider") != "mock_dry_run":
+            non_dry_run_records += 1
+            old_extracted = rec_copy.get("extracted_final_answer")
+            old_correct = bool(rec_copy.get("is_correct"))
+            if isinstance(rec_copy.get("raw_response"), str):
+                rec_copy["extracted_final_answer"] = extract_final_answer(
+                    rec_copy["raw_response"]
+                )
+            new_correct = evaluate_record_correctness(rec_copy)
+            rec_copy["is_correct"] = new_correct
+            if (
+                rec_copy.get("extracted_final_answer") != old_extracted
+                or new_correct != old_correct
+            ):
+                changed_records += 1
+        updated_records.append(rec_copy)
+
+    if backup:
+        backup_path = path.with_suffix(path.suffix + ".pre_rescore.bak")
+        shutil.copy2(path, backup_path)
+
+    serialized = (
+        "\n".join(json.dumps(r, ensure_ascii=False) for r in updated_records) + "\n"
+        if updated_records
+        else ""
+    )
+    path.write_text(serialized, encoding="utf-8")
+    return {
+        "total_records": total_records,
+        "non_dry_run_records": non_dry_run_records,
+        "updated_records": changed_records,
+    }
 
 
 def compute_evaluation_summary(records: Sequence[Mapping[str, Any]]) -> pd.DataFrame:

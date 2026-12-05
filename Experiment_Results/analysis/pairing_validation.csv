@@ -1,0 +1,4 @@
+model_id,direct_questions,reasoning_questions,common_questions,missing_from_reasoning,missing_from_direct
+llama-3.2-3b-instruct,165,165,165,0,0
+qwen2.5-1.5b-instruct,165,165,165,0,0
+qwen2.5-3b-instruct,165,165,165,0,0

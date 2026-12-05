@@ -1,0 +1,65 @@
+# The Reasoning Tax
+## Final Experiment Validation
+
+Generated: 2026-12-05T09:17:43.155698+00:00
+
+## Dataset-wise statistical results
+
+| model_id              | category              |   paired_evaluated |   direct_accuracy |   reasoning_accuracy |   improvement_pp |   bootstrap_ci_low_pp |   bootstrap_ci_high_pp |   mcnemar_p_value |   direct_only_correct |   reasoning_only_correct |   holm_adjusted_p | significant_after_holm   |
+|:----------------------|:----------------------|-------------------:|------------------:|---------------------:|-----------------:|----------------------:|-----------------------:|------------------:|----------------------:|-------------------------:|------------------:|:-------------------------|
+| llama-3.2-3b-instruct | commonsense_reasoning |                 55 |         0.654545  |             0.672727 |          1.81818 |              -9.09091 |               12.7273  |       1           |                     4 |                        5 |       1           | False                    |
+| llama-3.2-3b-instruct | general_knowledge     |                 55 |         0.490909  |             0.545455 |          5.45455 |              -9.09091 |               20       |       0.607239    |                     6 |                        9 |       1           | False                    |
+| llama-3.2-3b-instruct | math_gsm8k            |                 54 |         0.0925926 |             0.166667 |          7.40741 |              -3.7037  |               18.5185  |       0.34375     |                     3 |                        7 |       1           | False                    |
+| qwen2.5-1.5b-instruct | commonsense_reasoning |                 55 |         0.763636  |             0.527273 |        -23.6364  |             -36.3636  |              -10.9091  |       0.00234985  |                    15 |                        2 |       0.016449    | True                     |
+| qwen2.5-1.5b-instruct | general_knowledge     |                 51 |         0.411765  |             0.333333 |         -7.84314 |             -19.6078  |                3.92157 |       0.34375     |                     7 |                        3 |       1           | False                    |
+| qwen2.5-1.5b-instruct | math_gsm8k            |                 54 |         0.0555556 |             0.462963 |         40.7407  |              25.9259  |               53.7037  |       2.98023e-06 |                     1 |                       23 |       2.38419e-05 | True                     |
+| qwen2.5-3b-instruct   | commonsense_reasoning |                 55 |         0.709091  |             0.727273 |          1.81818 |              -7.27273 |               10.9091  |       1           |                     3 |                        4 |       1           | False                    |
+| qwen2.5-3b-instruct   | general_knowledge     |                 54 |         0.592593  |             0.592593 |          0       |             -11.1111  |               11.1111  |       1           |                     4 |                        4 |       1           | False                    |
+| qwen2.5-3b-instruct   | math_gsm8k            |                 46 |         0.0652174 |             0.673913 |         60.8696  |              45.6522  |               76.087   |       5.7742e-08  |                     1 |                       29 |       5.19678e-07 | True                     |
+
+## Reasoning-length analysis
+
+| model_id              | category              |   n |   spearman_rho |   spearman_p |   correct_median_tokens |   incorrect_median_tokens |   mann_whitney_p |   spearman_holm_p |   mann_whitney_holm_p | spearman_significant   | mann_whitney_significant   |
+|:----------------------|:----------------------|----:|---------------:|-------------:|------------------------:|--------------------------:|-----------------:|------------------:|----------------------:|:-----------------------|:---------------------------|
+| llama-3.2-3b-instruct | commonsense_reasoning |  55 |     -0.274778  |    0.0423297 |                      61 |                        76 |        0.0444077 |          0.338638 |              0.355262 | False                  | False                      |
+| llama-3.2-3b-instruct | general_knowledge     |  55 |     -0.0655692 |    0.634347  |                      95 |                        94 |        0.635942  |          1        |              1        | False                  | False                      |
+| llama-3.2-3b-instruct | math_gsm8k            |  55 |      0.238447  |    0.0795782 |                     125 |                        91 |        0.081711  |          0.477469 |              0.490266 | False                  | False                      |
+| qwen2.5-1.5b-instruct | commonsense_reasoning |  55 |     -0.150337  |    0.27327   |                      66 |                        73 |        0.27294   |          1        |              1        | False                  | False                      |
+| qwen2.5-1.5b-instruct | general_knowledge     |  52 |     -0.157581  |    0.264552  |                      86 |                       108 |        0.264536  |          1        |              1        | False                  | False                      |
+| qwen2.5-1.5b-instruct | math_gsm8k            |  54 |      0.0738778 |    0.59548   |                     183 |                       173 |        0.596692  |          1        |              1        | False                  | False                      |
+| qwen2.5-3b-instruct   | commonsense_reasoning |  55 |     -0.205808  |    0.131696  |                      63 |                        72 |        0.132859  |          0.65848  |              0.664293 | False                  | False                      |
+| qwen2.5-3b-instruct   | general_knowledge     |  54 |     -0.274508  |    0.0445598 |                      98 |                       124 |        0.0466299 |          0.338638 |              0.355262 | False                  | False                      |
+| qwen2.5-3b-instruct   | math_gsm8k            |  46 |      0.31265   |    0.0343879 |                     198 |                       139 |        0.0370144 |          0.309491 |              0.33313  | False                  | False                      |
+
+## Unscorable response sensitivity
+
+| model_id              | category              |   total_paired_questions |   direct_eligible |   reasoning_eligible |   direct_unscorable |   reasoning_unscorable |   direct_eligible_accuracy |   reasoning_eligible_accuracy |   direct_operational_accuracy |   reasoning_operational_accuracy |   operational_difference_pp |   difference_lower_bound_pp |   difference_upper_bound_pp |
+|:----------------------|:----------------------|-------------------------:|------------------:|---------------------:|--------------------:|-----------------------:|---------------------------:|------------------------------:|------------------------------:|---------------------------------:|----------------------------:|----------------------------:|----------------------------:|
+| llama-3.2-3b-instruct | commonsense_reasoning |                       55 |                55 |                   55 |                   0 |                      0 |                  0.654545  |                      0.672727 |                     0.654545  |                         0.672727 |                     1.81818 |                     1.81818 |                     1.81818 |
+| llama-3.2-3b-instruct | general_knowledge     |                       55 |                55 |                   55 |                   0 |                      0 |                  0.490909  |                      0.545455 |                     0.490909  |                         0.545455 |                     5.45455 |                     5.45455 |                     5.45455 |
+| llama-3.2-3b-instruct | math_gsm8k            |                       55 |                54 |                   55 |                   1 |                      0 |                  0.0925926 |                      0.166667 |                     0.0909091 |                         0.163636 |                     7.27273 |                     5.45455 |                     7.27273 |
+| qwen2.5-1.5b-instruct | commonsense_reasoning |                       55 |                55 |                   55 |                   0 |                      0 |                  0.763636  |                      0.527273 |                     0.763636  |                         0.527273 |                   -23.6364  |                   -23.6364  |                   -23.6364  |
+| qwen2.5-1.5b-instruct | general_knowledge     |                       55 |                54 |                   52 |                   1 |                      3 |                  0.411765  |                      0.333333 |                     0.381818  |                         0.327273 |                    -5.45455 |                    -7.27273 |                     0       |
+| qwen2.5-1.5b-instruct | math_gsm8k            |                       55 |                55 |                   54 |                   0 |                      1 |                  0.0555556 |                      0.462963 |                     0.0545455 |                         0.454545 |                    40       |                    40       |                    41.8182  |
+| qwen2.5-3b-instruct   | commonsense_reasoning |                       55 |                55 |                   55 |                   0 |                      0 |                  0.709091  |                      0.727273 |                     0.709091  |                         0.727273 |                     1.81818 |                     1.81818 |                     1.81818 |
+| qwen2.5-3b-instruct   | general_knowledge     |                       55 |                55 |                   54 |                   0 |                      1 |                  0.592593  |                      0.592593 |                     0.6       |                         0.581818 |                    -1.81818 |                    -1.81818 |                     0       |
+| qwen2.5-3b-instruct   | math_gsm8k            |                       55 |                55 |                   46 |                   0 |                      9 |                  0.0652174 |                      0.673913 |                     0.0727273 |                         0.563636 |                    49.0909  |                    49.0909  |                    65.4545  |
+
+## Overall model sensitivity
+
+| model_id              |   paired_eligible |   direct_eligible_accuracy |   reasoning_eligible_accuracy |   eligible_difference_pp |   bootstrap_ci_low_pp |   bootstrap_ci_high_pp |   mcnemar_p |   direct_operational_accuracy |   reasoning_operational_accuracy |   operational_difference_pp |   holm_adjusted_p | significant_after_holm   |
+|:----------------------|------------------:|---------------------------:|------------------------------:|-------------------------:|----------------------:|-----------------------:|------------:|------------------------------:|---------------------------------:|----------------------------:|------------------:|:-------------------------|
+| llama-3.2-3b-instruct |               164 |                   0.414634 |                      0.463415 |                  4.87805 |              -1.82927 |                11.6006 | 0.229481    |                      0.412121 |                         0.460606 |                     4.84848 |       0.458962    | False                    |
+| qwen2.5-1.5b-instruct |               160 |                   0.4125   |                      0.44375  |                  3.125   |              -5.625   |                11.875  | 0.575849    |                      0.4      |                         0.436364 |                     3.63636 |       0.575849    | False                    |
+| qwen2.5-3b-instruct   |               155 |                   0.477419 |                      0.664516 |                 18.7097  |              10.9677  |                26.4516 | 1.53741e-05 |                      0.460606 |                         0.624242 |                    16.3636  |       4.61223e-05 | True                     |
+
+## Methodological qualifications
+
+- Sample-size percentiles describe repeated subsampling distributions, not confidence intervals.
+- Paired bootstrap confidence intervals use sampling with replacement from matched eligible question pairs.
+- Dataset-level McNemar tests use matched questions eligible under both strategies.
+- Holm correction is applied across nine dataset-level tests.
+- Holm correction is applied separately to the nine Spearman tests and nine Mann-Whitney tests.
+- Operational accuracy treats unscorable responses as incorrect; it is a conservative outcome measure.
+- Best/worst bounds show the possible difference if unscorable outcomes were unknown rather than failures.
+- These analyses reuse the existing experiment and do not constitute independent replication.

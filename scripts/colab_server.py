@@ -1,8 +1,8 @@
-"""Lightweight OpenAI-compatible inference server for Google Colab Tesla T4.
+"""Lightweight OpenAI-compatible inference server for Colab / Kaggle Tesla T4 GPUs.
 
-Loads a single Hugging Face causal LM using Transformers + bitsandbytes 4-bit NF4
-with FP16 computation and measures pure GPU execution time via CUDA events
-separately from server wall-clock duration.
+Loads a single Hugging Face causal LM onto a pinned single GPU using Transformers +
+bitsandbytes 4-bit NF4 with FP16 computation and measures pure GPU execution time
+via CUDA events separately from server wall-clock duration.
 """
 
 from __future__ import annotations
@@ -77,16 +77,19 @@ def _format_chat_prompt(
 
 
 class TransformersNF4Engine:
-    """Single-model inference engine using Transformers + bitsandbytes 4-bit NF4."""
+    """Single-model, single-GPU engine using Transformers + bitsandbytes 4-bit NF4."""
 
-    def __init__(self, model_id: str) -> None:
+    def __init__(self, model_id: str, gpu_id: int = 0) -> None:
+        if isinstance(gpu_id, bool) or int(gpu_id) < 0:
+            raise ValueError(f"gpu_id must be a non-negative integer, got {gpu_id!r}.")
         self.model_id = model_id
+        self.gpu_id = int(gpu_id)
         self.model: Any = None
         self.tokenizer: Any = None
         self.is_loaded = False
 
     def load(self) -> None:
-        """Load tokenizer and 4-bit NF4 model onto Tesla T4 with FP16 compute."""
+        """Load tokenizer and 4-bit NF4 model onto pinned GPU with FP16 compute."""
         if self.is_loaded:
             return
 
@@ -97,6 +100,15 @@ class TransformersNF4Engine:
             raise RuntimeError(
                 "CUDA GPU is required for TransformersNF4Engine, but torch.cuda.is_available() is False."
             )
+
+        if hasattr(torch.cuda, "device_count"):
+            device_count = int(torch.cuda.device_count())
+            if self.gpu_id >= device_count:
+                raise RuntimeError(
+                    f"Requested GPU {self.gpu_id}, but only {device_count} CUDA device(s) detected."
+                )
+
+        torch.cuda.set_device(self.gpu_id)
 
         hf_token = os.getenv("HF_TOKEN") or None
         quant_config = BitsAndBytesConfig(
@@ -110,11 +122,12 @@ class TransformersNF4Engine:
         if tokenizer.pad_token_id is None and tokenizer.eos_token_id is not None:
             tokenizer.pad_token_id = tokenizer.eos_token_id
 
+        # Explicit single-GPU device_map prevents accelerate from sharding across 2x T4s.
         model = AutoModelForCausalLM.from_pretrained(
             self.model_id,
             quantization_config=quant_config,
-            torch_dtype=torch.float16,
-            device_map="auto",
+            dtype=torch.float16,
+            device_map={"": self.gpu_id},
             low_cpu_mem_usage=True,
             token=hf_token,
         )
@@ -125,7 +138,7 @@ class TransformersNF4Engine:
         self.is_loaded = True
 
     def unload(self) -> None:
-        """Release model weights and clear CUDA cache."""
+        """Release model weights and clear CUDA cache on the pinned GPU."""
         self.model = None
         self.tokenizer = None
         self.is_loaded = False
@@ -134,6 +147,8 @@ class TransformersNF4Engine:
             import torch
 
             if torch.cuda.is_available():
+                if hasattr(torch.cuda, "set_device"):
+                    torch.cuda.set_device(self.gpu_id)
                 torch.cuda.empty_cache()
                 if hasattr(torch.cuda, "ipc_collect"):
                     torch.cuda.ipc_collect()
@@ -155,11 +170,16 @@ class TransformersNF4Engine:
 
         import torch
 
+        if torch.cuda.is_available() and hasattr(torch.cuda, "set_device"):
+            torch.cuda.set_device(self.gpu_id)
+
         server_start = time.perf_counter()
 
         prompt_text = _format_chat_prompt(self.tokenizer, messages)
         inputs = self.tokenizer(prompt_text, return_tensors="pt")
-        device = getattr(self.model, "device", None)
+        device = getattr(self.model, "device", None) or (
+            f"cuda:{self.gpu_id}" if torch.cuda.is_available() else None
+        )
         if device is not None:
             inputs = {k: v.to(device) for k, v in inputs.items()}
 
@@ -273,12 +293,19 @@ def _validate_chat_payload(body: Any) -> tuple[list[dict[str, str]], int, float,
 
 def handle_health_request(engine: InferenceEngine) -> tuple[int, dict[str, Any]]:
     """Evaluate engine readiness and return (http_status, response_dict)."""
+    gpu_id = getattr(engine, "gpu_id", 0)
     if not engine.is_loaded:
-        return 503, {"status": "loading", "model": engine.model_id, "loaded": False}
+        return 503, {
+            "status": "loading",
+            "model": engine.model_id,
+            "loaded": False,
+            "gpu_id": gpu_id,
+        }
     return 200, {
         "status": "ok",
         "model": engine.model_id,
         "loaded": True,
+        "gpu_id": gpu_id,
         "quantization": "bitsandbytes_4bit_nf4",
         "compute_dtype": "float16",
     }
@@ -401,7 +428,7 @@ def create_app(
 
 
 def main() -> None:
-    """CLI entry point to start the Colab T4 inference server for one model."""
+    """CLI entry point to start the T4 inference server for one model."""
     parser = argparse.ArgumentParser(
         description="Start localhost OpenAI-compatible 4-bit NF4 server for one model."
     )
@@ -412,11 +439,17 @@ def main() -> None:
     )
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument(
+        "--gpu-id",
+        type=int,
+        default=0,
+        help="CUDA GPU index to pin for single-GPU inference (default: 0).",
+    )
     args = parser.parse_args()
 
     import uvicorn
 
-    engine = TransformersNF4Engine(model_id=args.model)
+    engine = TransformersNF4Engine(model_id=args.model, gpu_id=args.gpu_id)
     app = create_app(engine, manage_lifecycle=True)
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
 

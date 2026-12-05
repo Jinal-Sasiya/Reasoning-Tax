@@ -317,9 +317,14 @@ class TestExperimentRunner(unittest.TestCase):
     def test_answer_evaluation_edge_cases(self) -> None:
         self.assertTrue(evaluate_answer("2,280", "2280", None))
         self.assertTrue(evaluate_answer("$18.00", "18", None))
+        self.assertTrue(evaluate_answer("2 hours", "2", None))
+        self.assertTrue(evaluate_answer("1650", "1650", None))
+        self.assertTrue(evaluate_answer("0.75", "3/4", None))
         self.assertFalse(evaluate_answer(None, "18", None))
         self.assertTrue(evaluate_answer("b.", "B", {"A": "x", "B": "y"}))
         self.assertTrue(evaluate_answer("(A)", "A", {"A": "x", "B": "y"}))
+        self.assertTrue(evaluate_answer("B. slurred speech", "B", {"A": "x", "B": "slurred speech"}))
+        self.assertTrue(evaluate_answer("A. silent", "A", {"A": "silent", "B": "loud"}))
         self.assertFalse(evaluate_answer("C", "A", {"A": "x", "B": "y"}))
 
     def test_dry_run_records_ignored_when_resuming_real_experiment(self) -> None:

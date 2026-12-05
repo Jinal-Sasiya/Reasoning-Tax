@@ -1,0 +1,11 @@
+model_id,strategy,finish_reason,count
+llama-3.2-3b-instruct,direct,length,1
+llama-3.2-3b-instruct,direct,stop,164
+llama-3.2-3b-instruct,reasoning,stop,165
+qwen2.5-1.5b-instruct,direct,length,1
+qwen2.5-1.5b-instruct,direct,stop,164
+qwen2.5-1.5b-instruct,reasoning,length,5
+qwen2.5-1.5b-instruct,reasoning,stop,160
+qwen2.5-3b-instruct,direct,stop,165
+qwen2.5-3b-instruct,reasoning,length,2
+qwen2.5-3b-instruct,reasoning,stop,163

@@ -9,13 +9,16 @@ import time
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
 import yaml
 
 try:
+    from src.evaluator import (
+        normalize_multiple_choice_answer,
+        normalize_numeric_answer,
+    )
     from src.inference_client import (
         BaseLLMClient,
         InferenceRequest,
@@ -25,6 +28,10 @@ try:
     )
     from src.prompt_manager import build_prompt
 except ImportError:  # pragma: no cover
+    from evaluator import (
+        normalize_multiple_choice_answer,
+        normalize_numeric_answer,
+    )
     from inference_client import (
         BaseLLMClient,
         InferenceRequest,
@@ -254,28 +261,12 @@ def select_models(
     return resolved
 
 
-def _parse_numeric_decimal(value: str) -> Decimal | None:
-    """Parse a numeric answer string (stripping '$' and commas) into Decimal."""
-    cleaned = value.strip().lstrip("$").replace(",", "").strip()
-    if cleaned.endswith(".") and len(cleaned) > 1:
-        cleaned = cleaned[:-1].strip()
-    if not cleaned:
-        return None
-    try:
-        dec = Decimal(cleaned)
-    except InvalidOperation:
-        return None
-    if not dec.is_finite():
-        return None
-    return dec
-
-
 def evaluate_answer(
     extracted_final_answer: str | None,
     correct_answer: str,
     options: Mapping[str, Any] | None,
 ) -> bool:
-    """Compare extracted model answer against ground truth without mutating inputs."""
+    """Compare extracted model answer against ground truth using canonical normalization."""
     if extracted_final_answer is None or not str(extracted_final_answer).strip():
         return False
 
@@ -283,17 +274,14 @@ def evaluate_answer(
     gold = str(correct_answer).strip()
 
     if options is not None:
-        pred_norm = pred.upper()
-        if len(pred_norm) == 2 and pred_norm.endswith("."):
-            pred_norm = pred_norm[0]
-        elif len(pred_norm) == 3 and pred_norm.startswith("(") and pred_norm.endswith(")"):
-            pred_norm = pred_norm[1]
-        return pred_norm == gold.upper()
+        pred_mc = normalize_multiple_choice_answer(pred, valid_options=options)
+        gold_mc = normalize_multiple_choice_answer(gold, valid_options=options)
+        return pred_mc is not None and gold_mc is not None and pred_mc == gold_mc
 
-    pred_dec = _parse_numeric_decimal(pred)
-    gold_dec = _parse_numeric_decimal(gold)
-    if pred_dec is not None and gold_dec is not None:
-        return pred_dec == gold_dec
+    pred_num = normalize_numeric_answer(pred)
+    gold_num = normalize_numeric_answer(gold)
+    if pred_num is not None and gold_num is not None:
+        return pred_num == gold_num
 
     return pred.lower() == gold.lower()
 

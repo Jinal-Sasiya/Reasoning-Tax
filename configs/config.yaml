@@ -1,57 +1,54 @@
 project:
-  name: "The Reasoning Tax"
-  subtitle: "Is Chain-of-Thought Worth the Extra Cost?"
+  name: The Reasoning Tax
+  subtitle: Is Chain-of-Thought Worth the Extra Cost?
   seed: 42
-
 paths:
-  datasets_dir: "datasets"
-  datasets_cache_dir: ".cache/hf"
-  datasets_metadata_file: "datasets/metadata.json"
-  prompts_dir: "prompts"
-  results_dir: "results"
-  analysis_dir: "analysis"
-  reports_dir: "reports"
-
+  datasets_dir: datasets
+  datasets_cache_dir: .cache/hf
+  datasets_metadata_file: datasets/metadata.json
+  prompts_dir: prompts
+  results_dir: results
+  analysis_dir: analysis
+  reports_dir: reports
 strategies:
-  - name: "direct"
-    description: "Direct answering without Chain-of-Thought reasoning."
-  - name: "reasoning"
-    description: "Reasoning-enabled answering using Chain-of-Thought prompting."
-
+- name: direct
+  description: Direct answering without Chain-of-Thought reasoning.
+- name: reasoning
+  description: Reasoning-enabled answering using Chain-of-Thought prompting.
 categories:
-  - id: "math_gsm8k"
-    name: "Mathematical Reasoning"
-    dataset: "openai/gsm8k"
-    hf_config: "main"
-    split: "test"
-    sample_size: 500
-    sampling_strategy: "uniform"
-    output_file: "datasets/math_test.jsonl"
-  - id: "general_knowledge"
-    name: "General Knowledge"
-    dataset: "cais/mmlu"
-    hf_config: "all"
-    split: "test"
-    sample_size: 500
-    sampling_strategy: "stratified_by_subject"
-    output_file: "datasets/general_knowledge_test.jsonl"
-  - id: "commonsense_reasoning"
-    name: "Common-Sense Reasoning"
-    dataset: "tau/commonsense_qa"
-    hf_config: "default"
-    split: "validation"
-    sample_size: 500
-    sampling_strategy: "uniform"
-    output_file: "datasets/common_sense_test.jsonl"
-
+- id: math_gsm8k
+  name: Mathematical Reasoning
+  dataset: openai/gsm8k
+  hf_config: main
+  split: test
+  sample_size: 500
+  sampling_strategy: uniform
+  output_file: datasets/math_test.jsonl
+- id: general_knowledge
+  name: General Knowledge
+  dataset: cais/mmlu
+  hf_config: all
+  split: test
+  sample_size: 500
+  sampling_strategy: stratified_by_subject
+  output_file: datasets/general_knowledge_test.jsonl
+- id: commonsense_reasoning
+  name: Common-Sense Reasoning
+  dataset: tau/commonsense_qa
+  hf_config: default
+  split: validation
+  sample_size: 500
+  sampling_strategy: uniform
+  output_file: datasets/common_sense_test.jsonl
 metrics:
-  - "accuracy"
-  - "input_tokens"
-  - "output_tokens"
-  - "inference_latency_sec"
-  - "gpu_execution_time_sec"
-  - "computational_cost_usd"
-
+- accuracy
+- input_tokens
+- output_tokens
+- total_tokens
+- client_response_latency_sec
+- server_inference_duration_sec
+- gpu_execution_time_sec
+- estimated_monetary_cost_usd
 execution:
-  mode: "hosted_gpu"
+  mode: hosted_gpu
   local_analysis: true

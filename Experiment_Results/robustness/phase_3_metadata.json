@@ -1,0 +1,46 @@
+{
+    "phase": "Experiment Phase 3",
+    "generated_at_utc": "2026-12-05T09:15:54.601365+00:00",
+    "total_requests": 990,
+    "eligible_responses": 974,
+    "unscorable_responses": 16,
+    "models": [
+        "llama-3.2-3b-instruct",
+        "qwen2.5-1.5b-instruct",
+        "qwen2.5-3b-instruct"
+    ],
+    "categories": [
+        "commonsense_reasoning",
+        "general_knowledge",
+        "math_gsm8k"
+    ],
+    "bootstrap_iterations": 5000,
+    "sample_sizes": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        55
+    ],
+    "outputs": [
+        "accuracy_vs_latency.png",
+        "accuracy_vs_tokens.png",
+        "category_computational_overhead.csv",
+        "dataset_reasoning_improvement.png",
+        "dataset_statistical_tests.csv",
+        "efficiency_comparison.csv",
+        "efficiency_tradeoff.csv",
+        "error_analysis.csv",
+        "finish_reason_analysis.csv",
+        "phase_3_robustness_report.md",
+        "reasoning_length_analysis.csv",
+        "reasoning_length_llama-3.2-3b-instruct.png",
+        "reasoning_length_qwen2.5-1.5b-instruct.png",
+        "reasoning_length_qwen2.5-3b-instruct.png",
+        "sample_robustness_llama-3.2-3b-instruct.png",
+        "sample_robustness_qwen2.5-1.5b-instruct.png",
+        "sample_robustness_qwen2.5-3b-instruct.png",
+        "sample_size_robustness.csv"
+    ]
+}

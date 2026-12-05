@@ -1,0 +1,12 @@
+question_id,model_id,strategy,manual_adjudicated_answer,adjudication_reason
+gsm8k_test_563,qwen2.5-1.5b-instruct,reasoning,12,explicit_reasoning_conclusion
+gsm8k_test_919,qwen2.5-1.5b-instruct,reasoning,90,explicit_reasoning_conclusion
+gsm8k_test_569,qwen2.5-1.5b-instruct,reasoning,21,explicit_reasoning_conclusion
+gsm8k_test_689,qwen2.5-1.5b-instruct,reasoning,12,gold_label_review_required
+gsm8k_test_704,qwen2.5-1.5b-instruct,reasoning,50,explicit_reasoning_conclusion
+gsm8k_test_1130,qwen2.5-1.5b-instruct,reasoning,212.5,explicit_but_incorrect_conclusion
+mmlu_high_school_mathematics_4283,qwen2.5-1.5b-instruct,reasoning,A,answer_mapped_from_explicit_value_5
+mmlu_astronomy_301,qwen2.5-1.5b-instruct,reasoning,B,explicit_reasoning_conclusion
+mmlu_astronomy_301,qwen2.5-3b-instruct,reasoning,B,explicit_reasoning_conclusion
+gsm8k_test_541,llama-3.2-3b-instruct,direct,37.5,explicit_model_output
+gsm8k_test_161,llama-3.2-3b-instruct,direct,32,explicit_model_output

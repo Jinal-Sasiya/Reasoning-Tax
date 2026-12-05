@@ -68,6 +68,39 @@ class TestResponseParser(unittest.TestCase):
         self.assertEqual(parsed.final_answer, "A")
         self.assertEqual(parsed.raw_response, raw_with_extra)
 
+    def test_qwen_pilot_answer_tag_and_concise_fallbacks(self) -> None:
+        observed_cases = [
+            ("<answer>1650", "1650", "answer_tag"),
+            ("12", "12", "concise_fallback"),
+            ("<answer>2 hours</answer>", "2 hours", "answer_tag"),
+            ("Final Answer: <answer>1650</answer>", "1650", "final_answer_tag"),
+            ("A.", "A.", "concise_fallback"),
+            ("D.", "D.", "concise_fallback"),
+            ("B. slurred speech", "B. slurred speech", "concise_fallback"),
+            ("A. silent", "A. silent", "concise_fallback"),
+            ("Answer: 29", "29", "answer_label"),
+            ("Answer: $90", "$90", "answer_label"),
+            ("### Final Answer: A", "A", "final_answer_tag"),
+            ("<8.75>", "8.75", "numeric_angle_brackets"),
+        ]
+        for raw, expected_ans, expected_method in observed_cases:
+            parsed = parse_response(raw)
+            self.assertEqual(parsed.raw_response, raw)
+            self.assertTrue(parsed.extracted, msg=f"Failed to extract {raw!r}")
+            self.assertEqual(parsed.final_answer, expected_ans)
+            self.assertEqual(parsed.extraction_method, expected_method)
+
+        # Negative guardrails: prose sentences and incomplete reasoning remain None
+        for non_answer in (
+            "The answer is probably 42.",
+            "Reasoning: incomplete reasoning trace",
+            "A person bought 5 apples and 3 pears.",
+            "Step 1: Compute 9 + 3\nStep 2: Result is 12",
+        ):
+            parsed = parse_response(non_answer)
+            self.assertFalse(parsed.extracted, msg=f"False extraction on {non_answer!r}")
+            self.assertIsNone(parsed.final_answer)
+
 
 class TestInferenceClient(unittest.TestCase):
     """Verify inference client behavior using mocked HTTP transports only."""

@@ -19,10 +19,16 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from experiments.run_colab import (
+    KAGGLE_DEFAULT_HF_CACHE_DIR,
+    KAGGLE_DEFAULT_RESULTS_DIR,
     PILOT_LIMIT_PER_CATEGORY,
+    _default_launch_server,
+    is_kaggle_environment,
     preflight_check,
     recover_truncated_jsonl_tail,
     resolve_colab_output_paths,
+    resolve_hf_cache_dir,
+    resolve_results_dir,
     run_colab_pipeline,
 )
 from scripts.colab_server import (
@@ -220,7 +226,7 @@ class TestColabConfigAndServer(unittest.TestCase):
     def test_transformers_nf4_engine_with_mocked_torch_and_cuda_events(self) -> None:
         captured_bnb_kwargs: dict = {}
         captured_model_kwargs: dict = {}
-        cuda_sync_calls = 0
+        set_device_calls: list[int] = []
 
         class _FakeTensor:
             def __init__(self, data) -> None:
@@ -254,6 +260,8 @@ class TestColabConfigAndServer(unittest.TestCase):
 
         fake_cuda = types.SimpleNamespace(
             is_available=lambda: True,
+            device_count=lambda: 2,
+            set_device=lambda idx: set_device_calls.append(idx),
             synchronize=lambda: None,
             Event=_FakeEvent,
             manual_seed_all=lambda _s: None,
@@ -323,12 +331,20 @@ class TestColabConfigAndServer(unittest.TestCase):
             {"torch": fake_torch, "transformers": fake_transformers},
         ):
             engine = TransformersNF4Engine("Qwen/Qwen2.5-1.5B-Instruct")
+            self.assertEqual(engine.gpu_id, 0)
             engine.load()
             self.assertTrue(engine.is_loaded)
+            self.assertEqual(set_device_calls, [0])
             self.assertTrue(captured_bnb_kwargs["load_in_4bit"])
             self.assertEqual(captured_bnb_kwargs["bnb_4bit_quant_type"], "nf4")
             self.assertEqual(captured_bnb_kwargs["bnb_4bit_compute_dtype"], "torch.float16")
-            self.assertEqual(captured_model_kwargs["torch_dtype"], "torch.float16")
+            self.assertEqual(captured_model_kwargs["dtype"], "torch.float16")
+            self.assertNotIn("torch_dtype", captured_model_kwargs)
+            self.assertEqual(captured_model_kwargs["device_map"], {"": 0})
+
+            status, health_payload = handle_health_request(engine)
+            self.assertEqual(status, 200)
+            self.assertEqual(health_payload["gpu_id"], 0)
 
             res = engine.generate(
                 messages=[{"role": "user", "content": "2+2?"}],
@@ -337,6 +353,7 @@ class TestColabConfigAndServer(unittest.TestCase):
                 top_p=1.0,
                 seed=42,
             )
+            self.assertEqual(set_device_calls, [0, 0])
             self.assertEqual(res.content, "Final Answer: 42")
             self.assertEqual(res.prompt_tokens, 4)
             self.assertEqual(res.completion_tokens, 3)
@@ -347,6 +364,23 @@ class TestColabConfigAndServer(unittest.TestCase):
 
             engine.unload()
             self.assertFalse(engine.is_loaded)
+
+            # Verify explicit non-zero GPU selection places only onto that device
+            captured_model_kwargs.clear()
+            set_device_calls.clear()
+            engine_gpu1 = TransformersNF4Engine("Qwen/Qwen2.5-1.5B-Instruct", gpu_id=1)
+            engine_gpu1.load()
+            self.assertEqual(set_device_calls, [1])
+            self.assertEqual(captured_model_kwargs["device_map"], {"": 1})
+            engine_gpu1.unload()
+
+            # Out-of-range GPU selection fails loudly
+            engine_oob = TransformersNF4Engine("Qwen/Qwen2.5-1.5B-Instruct", gpu_id=2)
+            with self.assertRaises(RuntimeError):
+                engine_oob.load()
+
+        with self.assertRaises(ValueError):
+            TransformersNF4Engine("Qwen/Qwen2.5-1.5B-Instruct", gpu_id=-1)
 
 
 class TestColabOrchestrator(unittest.TestCase):
@@ -558,6 +592,145 @@ class TestColabOrchestrator(unittest.TestCase):
             self.assertEqual(report.models_completed, ["qwen2.5-1.5b-instruct"])
             self.assertIn("qwen2.5-3b-instruct", report.models_failed)
             self.assertIn("Simulated OOM", report.models_failed["qwen2.5-3b-instruct"])
+
+    def test_kaggle_paths_gpu_pinning_and_subprocess_env(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            fake_kaggle = tmp / "kaggle"
+            self.assertFalse(is_kaggle_environment(fake_kaggle))
+            (fake_kaggle / "working").mkdir(parents=True)
+            self.assertTrue(is_kaggle_environment(fake_kaggle))
+
+            self.assertEqual(
+                resolve_results_dir(None, project_root=tmp, is_kaggle=True),
+                KAGGLE_DEFAULT_RESULTS_DIR,
+            )
+            self.assertEqual(
+                resolve_results_dir(None, project_root=tmp, is_kaggle=False),
+                tmp / "results",
+            )
+            with patch.dict(os.environ, {}, clear=True):
+                self.assertEqual(
+                    resolve_hf_cache_dir(None, is_kaggle=True),
+                    KAGGLE_DEFAULT_HF_CACHE_DIR,
+                )
+
+            captured_popen: dict = {}
+
+            class _StubPopen:
+                def __init__(self, cmd, **kwargs):
+                    captured_popen["cmd"] = cmd
+                    captured_popen["kwargs"] = kwargs
+
+                def poll(self):
+                    return None
+
+            with patch.dict(os.environ, {"CUDA_VISIBLE_DEVICES": "0,1"}, clear=False):
+                with patch("experiments.run_colab.subprocess.Popen", side_effect=_StubPopen):
+                    _proc, handle = _default_launch_server(
+                        PROJECT_ROOT,
+                        "Qwen/Qwen2.5-1.5B-Instruct",
+                        "127.0.0.1",
+                        8000,
+                        tmp / "logs" / "server.log",
+                        gpu_id=0,
+                        hf_cache_dir=KAGGLE_DEFAULT_HF_CACHE_DIR,
+                    )
+                    if handle is not None:
+                        handle.close()
+
+            cmd = captured_popen["cmd"]
+            env = captured_popen["kwargs"]["env"]
+            self.assertIn("--gpu-id", cmd)
+            self.assertEqual(cmd[cmd.index("--gpu-id") + 1], "0")
+            self.assertEqual(env["CUDA_VISIBLE_DEVICES"], "0")
+            self.assertEqual(env["HF_HOME"], str(KAGGLE_DEFAULT_HF_CACHE_DIR))
+            self.assertEqual(
+                env["HF_HUB_CACHE"], str(KAGGLE_DEFAULT_HF_CACHE_DIR / "hub")
+            )
+
+            # Verify preflight_check validates gpu_id and calls set_device(gpu_id)
+            preflight_set_device: list[int] = []
+            fake_cuda = types.SimpleNamespace(
+                is_available=lambda: True,
+                device_count=lambda: 2,
+                set_device=lambda idx: preflight_set_device.append(idx),
+                mem_get_info=lambda _idx=0: (14 * (1024**3), 15 * (1024**3)),
+                get_device_name=lambda _idx=0: "Tesla T4",
+            )
+            fake_torch = types.ModuleType("torch")
+            fake_torch.cuda = fake_cuda
+
+            models_cfg = load_models_config(PROJECT_ROOT / "configs" / "models.yaml")
+            hf_probe_dir = tmp / "hf_cache_probe"
+            with patch.dict(sys.modules, {"torch": fake_torch}):
+                preflight_check(
+                    results_dir=tmp / "res_probe",
+                    models_cfg=models_cfg,
+                    selected_models=["qwen2.5-1.5b-instruct"],
+                    gpu_id=0,
+                    hf_cache_dir=hf_probe_dir,
+                    require_cuda=True,
+                    require_hf_token_for_gated=False,
+                )
+                self.assertEqual(preflight_set_device, [0])
+                self.assertTrue(hf_probe_dir.exists())
+
+                with self.assertRaises(RuntimeError):
+                    preflight_check(
+                        results_dir=tmp / "res_probe",
+                        models_cfg=models_cfg,
+                        selected_models=["qwen2.5-1.5b-instruct"],
+                        gpu_id=2,
+                        require_cuda=True,
+                        require_hf_token_for_gated=False,
+                    )
+
+            # Verify run_colab_pipeline forwards gpu_id and hf_cache_dir to launchers supporting them
+            forwarded: list[tuple[int, Path | None]] = []
+
+            def modern_launcher(
+                _root, _hf_repo, _host, _port, _log_path, *, gpu_id=0, hf_cache_dir=None
+            ):
+                forwarded.append((gpu_id, hf_cache_dir))
+
+                class _OkProc:
+                    def poll(self):
+                        return None
+
+                    def terminate(self):
+                        return None
+
+                    def wait(self, timeout=None):
+                        return 0
+
+                return _OkProc(), None
+
+            from src.experiment_runner import ExperimentSummary
+
+            run_colab_pipeline(
+                project_root=PROJECT_ROOT,
+                results_dir=tmp / "orch_res",
+                hf_cache_dir=tmp / "orch_hf",
+                model_ids=["qwen2.5-1.5b-instruct"],
+                gpu_id=0,
+                require_cuda=False,
+                require_hf_token_for_gated=False,
+                server_launcher=modern_launcher,
+                health_waiter=lambda **_kw: None,
+                experiment_fn=lambda **kw: ExperimentSummary(
+                    experiment_id="stub",
+                    dry_run=False,
+                    results_path=kw["results_path"],
+                    metadata_path=kw["metadata_path"],
+                    total_planned=1,
+                    skipped_existing=0,
+                    executed=1,
+                    failed=0,
+                    records_written=1,
+                ),
+            )
+            self.assertEqual(forwarded, [(0, tmp / "orch_hf")])
 
 
 if __name__ == "__main__":

@@ -24,6 +24,7 @@ from src.evaluator import (
     extract_gsm8k_numeric_answer,
     normalize_multiple_choice_answer,
     normalize_numeric_answer,
+    rescore_results_jsonl,
     run_mcnemar_test,
 )
 
@@ -356,6 +357,109 @@ class TestEvaluationPipeline(unittest.TestCase):
             stats = json.loads(outputs.statistical_tests_path.read_text(encoding="utf-8"))
             self.assertEqual(stats["status"], "no_non_dry_run_records")
             self.assertEqual(stats["records_evaluated"], 0)
+
+    def test_offline_rescore_and_recalc_from_stored_raw_responses(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            raw_path = tmp / "pilot_raw_results.jsonl"
+            stale_rows = [
+                {
+                    **_make_record(
+                        qid="q_math_1",
+                        category="math_gsm8k",
+                        model_id="qwen2.5-1.5b-instruct",
+                        strategy="direct",
+                        extracted=None,
+                        correct="1650",
+                    ),
+                    "raw_response": "<answer>1650",
+                },
+                {
+                    **_make_record(
+                        qid="q_math_2",
+                        category="math_gsm8k",
+                        model_id="qwen2.5-1.5b-instruct",
+                        strategy="direct",
+                        extracted=None,
+                        correct="12",
+                    ),
+                    "raw_response": "12",
+                },
+                {
+                    **_make_record(
+                        qid="q_math_3",
+                        category="math_gsm8k",
+                        model_id="qwen2.5-1.5b-instruct",
+                        strategy="direct",
+                        extracted=None,
+                        correct="2",
+                    ),
+                    "raw_response": "<answer>2 hours</answer>",
+                },
+                {
+                    **_make_record(
+                        qid="q_mc_1",
+                        category="general_knowledge",
+                        model_id="qwen2.5-1.5b-instruct",
+                        strategy="direct",
+                        extracted=None,
+                        correct="B",
+                    ),
+                    "raw_response": "B. slurred speech",
+                },
+                {
+                    **_make_record(
+                        qid="q_mc_2",
+                        category="commonsense_reasoning",
+                        model_id="qwen2.5-1.5b-instruct",
+                        strategy="direct",
+                        extracted=None,
+                        correct="A",
+                    ),
+                    "raw_response": "A. silent",
+                },
+                {
+                    **_make_record(
+                        qid="q_mc_3",
+                        category="general_knowledge",
+                        model_id="qwen2.5-1.5b-instruct",
+                        strategy="direct",
+                        extracted=None,
+                        correct="D",
+                    ),
+                    "raw_response": "D.",
+                },
+            ]
+            raw_path.write_text(
+                "\n".join(json.dumps(r) for r in stale_rows) + "\n",
+                encoding="utf-8",
+            )
+
+            # evaluate_results recalculates without modifying input JSONL or rerunning inference
+            outputs = evaluate_results(raw_results_path=raw_path, output_dir=tmp / "eval")
+            eval_df = pd.read_csv(outputs.evaluation_summary_path)
+            self.assertEqual(int(eval_df["correct_answers"].sum()), 6)
+            self.assertEqual(int(eval_df["unparsed_answer_count"].sum()), 0)
+
+            # Offline JSONL rescore updates extracted_final_answer & is_correct while preserving raw_response
+            summary = rescore_results_jsonl(raw_path, backup=True)
+            self.assertEqual(summary["updated_records"], 6)
+            self.assertTrue((tmp / "pilot_raw_results.jsonl.pre_rescore.bak").exists())
+
+            reloaded = [
+                json.loads(line)
+                for line in raw_path.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            self.assertEqual(
+                [r["extracted_final_answer"] for r in reloaded],
+                ["1650", "12", "2 hours", "B. slurred speech", "A. silent", "D."],
+            )
+            self.assertTrue(all(r["is_correct"] is True for r in reloaded))
+            self.assertEqual(
+                [r["raw_response"] for r in reloaded],
+                [r["raw_response"] for r in stale_rows],
+            )
 
 
 if __name__ == "__main__":
