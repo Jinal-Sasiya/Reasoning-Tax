@@ -1,0 +1,9 @@
+[
+  {
+    "question_id": "gsm8k_test_1309",
+    "original_gold_answer": "2280",
+    "corrected_gold_answer": "2180",
+    "reason": "The source solution adds 400 instead of Sarah's stated 300 contribution.",
+    "status": "manually_verified"
+  }
+]

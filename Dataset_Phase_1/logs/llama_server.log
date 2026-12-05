@@ -1,0 +1,26 @@
+INFO:     Started server process [466]
+INFO:     Waiting for application startup.
+Loading weights:   0%|          | 0/254 [00:00<?, ?it/s]Loading weights:   0%|          | 1/254 [00:00<02:57,  1.43it/s]Loading weights:   2%|▏         | 4/254 [00:00<00:41,  5.96it/s]Loading weights:   5%|▍         | 12/254 [00:00<00:12, 18.98it/s]Loading weights:   7%|▋         | 17/254 [00:01<00:09, 24.92it/s]Loading weights:   9%|▊         | 22/254 [00:01<00:07, 30.19it/s]Loading weights:  12%|█▏        | 30/254 [00:01<00:05, 39.98it/s]Loading weights:  14%|█▍        | 36/254 [00:01<00:05, 43.08it/s]Loading weights:  17%|█▋        | 42/254 [00:01<00:04, 42.98it/s]Loading weights:  19%|█▉        | 49/254 [00:01<00:04, 47.32it/s]Loading weights:  22%|██▏       | 57/254 [00:01<00:03, 52.50it/s]Loading weights:  25%|██▍       | 63/254 [00:01<00:03, 51.02it/s]Loading weights:  27%|██▋       | 69/254 [00:02<00:03, 48.40it/s]Loading weights:  30%|██▉       | 76/254 [00:02<00:03, 51.35it/s]Loading weights:  33%|███▎      | 84/254 [00:02<00:03, 55.63it/s]Loading weights:  35%|███▌      | 90/254 [00:02<00:03, 54.59it/s]Loading weights:  38%|███▊      | 96/254 [00:02<00:03, 50.68it/s]Loading weights:  41%|████      | 103/254 [00:02<00:02, 52.62it/s]Loading weights:  44%|████▎     | 111/254 [00:02<00:02, 56.39it/s]Loading weights:  46%|████▌     | 117/254 [00:02<00:02, 54.80it/s]Loading weights:  48%|████▊     | 123/254 [00:03<00:02, 49.36it/s]Loading weights:  51%|█████     | 130/254 [00:03<00:02, 51.62it/s]Loading weights:  54%|█████▍    | 138/254 [00:03<00:02, 55.61it/s]Loading weights:  57%|█████▋    | 144/254 [00:03<00:02, 54.33it/s]Loading weights:  59%|█████▉    | 150/254 [00:03<00:02, 50.77it/s]Loading weights:  62%|██████▏   | 157/254 [00:03<00:01, 53.05it/s]Loading weights:  65%|██████▍   | 165/254 [00:03<00:01, 56.71it/s]Loading weights:  67%|██████▋   | 171/254 [00:03<00:01, 54.93it/s]Loading weights:  70%|██████▉   | 177/254 [00:04<00:01, 50.69it/s]Loading weights:  72%|███████▏  | 184/254 [00:04<00:01, 52.70it/s]Loading weights:  76%|███████▌  | 192/254 [00:04<00:01, 56.51it/s]Loading weights:  78%|███████▊  | 198/254 [00:04<00:01, 54.98it/s]Loading weights:  80%|████████  | 204/254 [00:04<00:00, 50.77it/s]Loading weights:  83%|████████▎ | 211/254 [00:04<00:00, 52.59it/s]Loading weights:  86%|████████▌ | 219/254 [00:04<00:00, 56.34it/s]Loading weights:  89%|████████▊ | 225/254 [00:04<00:00, 54.63it/s]Loading weights:  91%|█████████ | 231/254 [00:05<00:00, 50.19it/s]Loading weights:  94%|█████████▎| 238/254 [00:05<00:00, 51.15it/s]Loading weights:  97%|█████████▋| 246/254 [00:05<00:00, 55.21it/s]Loading weights:  99%|█████████▉| 252/254 [00:05<00:00, 53.93it/s]Loading weights: 100%|██████████| 254/254 [00:05<00:00, 46.55it/s]
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+[transformers] Ignoring clean_up_tokenization_spaces=True for BPE tokenizer TokenizersBackend. The clean_up_tokenization post-processing step is designed for WordPiece tokenizers and is destructive for BPE (it strips spaces before punctuation). Set clean_up_tokenization_spaces=False to suppress this warning, or set clean_up_tokenization_spaces_for_bpe_even_though_it_will_corrupt_output=True to force cleanup anyway.
+INFO:     127.0.0.1:58020 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49864 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
